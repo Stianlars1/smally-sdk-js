@@ -93,6 +93,24 @@ describe("createBatch", () => {
     expect(result.data.uploads).toHaveLength(2);
     expect(result.requestId).toBe("req_batch_1");
   });
+
+  it("accepts a convert batch manifest with typed format options", async () => {
+    const { pool, fetch } = mockContext();
+    const calls: CapturedCall[] = [];
+    pool
+      .intercept({ path: "/api/v1/batches", method: "POST" })
+      .reply(201, JSON.stringify(sessionBody()), { headers: JSON_HEADERS });
+
+    const params: CreateBatchParams = {
+      operation: "convert",
+      options: { format: "webp", quality_mode: "balanced" },
+      files: [
+        { client_id: "a", filename: "a.png", size_bytes: 3, content_type: "image/png" },
+      ],
+    };
+    await makeClient(spyFetch(fetch, calls)).createBatch(params);
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual(params);
+  });
 });
 
 describe("uploadBatchFiles", () => {

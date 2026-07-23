@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `BatchOperation` now includes `"convert"`, and `CreateBatchParams.options`
+  accepts `ConvertOptions` (`format`: `avif` | `webp` | `jpeg` | `png`, plus
+  optional `quality_mode`) — matching the server's `CreateBatch` schema.
+  Compress batch options take `target_size_bytes` (already part of
+  `CompressOptions`).
+- `ImageResultData.target_size_achieved?: boolean` — present only when
+  `compress` ran with `target_size_bytes`.
+
 ## [0.1.0] - 2026-07-24
 
 ### Added

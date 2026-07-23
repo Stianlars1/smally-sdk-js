@@ -43,7 +43,7 @@ describe("compress", () => {
     const calls: CapturedCall[] = [];
     pool.intercept({ path: "/api/v1/images/compress", method: "POST" }).reply(
       200,
-      imageResultBody(),
+      imageResultBody({ target_size_achieved: true }),
       {
         headers: { ...JSON_HEADERS, ...RATE_LIMIT_HEADERS, "x-request-id": "req_success_1" },
       },
@@ -74,6 +74,7 @@ describe("compress", () => {
 
     expect(result.data.result_bytes).toBe(400);
     expect(result.data.optimized).toBe(true);
+    expect(result.data.target_size_achieved).toBe(true);
     expect(result.requestId).toBe("req_success_1");
     expect(result.rateLimit).toEqual({ limit: 500, remaining: 499, reset: 1753363200 });
   });

@@ -4,7 +4,7 @@ Zero-dependency TypeScript client for the [Tinify.dev](https://tinify.dev/develo
 
 - **Zero runtime dependencies** — built on the platform `fetch`, `FormData`, and `Blob`.
 - **Node.js >= 20**, dual ESM + CJS, fully typed.
-- **Honest results** — the API never returns more bytes than you sent; when it cannot shrink a file it says so via `optimized: false`.
+- **Honest results** — compression never returns more bytes than you sent; when the API cannot shrink a file it says so via `optimized: false`. (Resize, crop, and conversion report byte changes plainly — conversion can legitimately grow a file.)
 - **Safe by default** — automatic idempotency keys, retries with `Retry-After` support, typed error codes with `request_id` for support.
 
 > Not affiliated with TinyPNG's `tinify` package. This client talks to the Tinify.dev API.
@@ -78,9 +78,11 @@ const { data, requestId, rateLimit } = await client.compress(input);
 
 `lossless` is rejected for JPEG inputs (`lossless_not_supported`) because JPEG has no pixel-preserving lossless mode — the API refuses to pretend otherwise.
 
+When `compress` runs with `target_size_bytes`, the result includes `target_size_achieved`: `true` when the output met the byte budget, `false` when it could not. The field is absent otherwise.
+
 ## Batch lifecycle
 
-Batches (Developer/Pro plans) process up to **200 files** of up to **40 MB** each (JPEG, PNG, WebP, AVIF) durably on the server:
+Batches (Developer/Pro plans) process up to **200 files** of up to **40 MB** each (JPEG, PNG, WebP, AVIF) durably on the server. The `operation` is `compress`, `resize`, `crop`, or `convert`, and `options` mirror the synchronous endpoints — `convert` requires `format` (`avif`, `webp`, `jpeg`, `png`; files already in the target format fail per job with `same_format_conversion`), and `compress` accepts `quality_mode` plus `target_size_bytes` (skipped per job when it is not smaller than that job's input):
 
 ```text
 createBatch(manifest)          201  status: awaiting_upload
@@ -175,7 +177,7 @@ try {
 | `lossless_not_supported` | 422 | JPEG has no pixel-preserving lossless mode. |
 | `invalid_resize` | 422 | Resize needs a positive width, height, or scale. |
 | `invalid_crop` | 422 | Crop needs non-negative x/y and positive width/height. |
-| `invalid_operation` | 422 | Batch operation must be compress, resize, or crop. |
+| `invalid_operation` | 422 | Batch operation must be compress, resize, crop, or convert. |
 | `batch_too_large` | 422 | More files than your plan's per-batch limit. |
 | `duplicate_client_id` | 422 | Every batch file needs a unique `client_id`. |
 | `uploads_incomplete` | 422 | Uploaded objects missing or mismatching the manifest. |

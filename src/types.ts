@@ -85,6 +85,11 @@ export interface ImageResultData {
    * when the concept does not apply (resize/crop).
    */
   optimized: boolean | null;
+  /**
+   * Whether the result met the requested byte budget. Present only when
+   * compress ran with `target_size_bytes`.
+   */
+  target_size_achieved?: boolean;
   quality_mode?: string;
   original_format?: string;
   result_format?: string;
@@ -164,7 +169,7 @@ export interface RequestOptions {
 // Batches
 // ---------------------------------------------------------------------------
 
-export type BatchOperation = "compress" | "resize" | "crop";
+export type BatchOperation = "compress" | "resize" | "crop" | "convert";
 
 export type BatchStatus =
   | "awaiting_upload"
@@ -196,7 +201,20 @@ export interface BatchFileManifestEntry {
 
 export interface CreateBatchParams {
   operation: BatchOperation;
-  options: CompressOptions | ResizeOptions | CropOptions | Record<string, unknown>;
+  /**
+   * Operation options, mirroring the synchronous endpoints:
+   *
+   * - `convert` requires {@link ConvertOptions.format}; files already in the
+   *   target format fail per job with `same_format_conversion`.
+   * - `compress` accepts `quality_mode` and `target_size_bytes`; the target
+   *   size is skipped per job when it is not smaller than that job's input.
+   */
+  options:
+    | CompressOptions
+    | ResizeOptions
+    | CropOptions
+    | ConvertOptions
+    | Record<string, unknown>;
   files: BatchFileManifestEntry[];
 }
 
