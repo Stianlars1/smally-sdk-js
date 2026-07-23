@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: publint
+        run: npx publint
+
+      - name: Are the types wrong?
+        run: npx attw --pack .
+
+      - name: Import smoke tests (ESM + CJS)
+        run: |
+          node -e "const m = require('./dist/index.cjs'); if (typeof m.TinifyClient !== 'function') process.exit(1);"
+          node --input-type=module -e "import('./dist/index.js').then(m => { if (typeof m.TinifyClient !== 'function') process.exit(1); });"
+          node dist/cli.js --help > /dev/null
