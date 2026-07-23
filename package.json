@@ -1,0 +1,64 @@
+{
+  "name": "@tinify-dev/client",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript client for the Tinify.dev image API: compress, resize, crop, convert, batches, and usage.",
+  "license": "MIT",
+  "author": "Stian Larsen",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "tinify-dev": "./dist/cli.js"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "tinify",
+    "image",
+    "compression",
+    "resize",
+    "crop",
+    "avif",
+    "webp",
+    "png",
+    "jpeg",
+    "api-client"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:publint": "publint",
+    "check:attw": "attw --pack ."
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.16.4",
+    "@types/node": "^20.17.9",
+    "publint": "^0.2.12",
+    "tsup": "^8.3.5",
+    "typescript": "^5.6.3",
+    "undici": "^6.21.0",
+    "vitest": "^2.1.8"
+  }
+}

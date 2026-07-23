@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-07-24
+
+### Added
+
+- Initial release of `@tinify-dev/client`.
+- `TinifyClient` with `compress`, `resize`, `crop`, `convert` (beta), `usage`, and `download`.
+- Durable batch API: `createBatch`, `uploadBatchFiles`, `commitBatch`, `getBatch`, `cancelBatch`, `waitForBatch`, `downloadBatchArchive`.
+- Automatic idempotency keys (reused across retries) with per-call override.
+- Retries for 429/503/network failures honoring `Retry-After`, with exponential backoff and full jitter.
+- Typed error envelope: `TinifyApiError` (`status`, `code`, `requestId`, `details`, `retryAfter`), `TinifyNetworkError`, `TinifyTimeoutError`.
+- `tinify-dev` CLI: `compress`, `resize`, `crop`, `convert`, `usage`.
+- Dual ESM + CJS build with bundled type declarations. Zero runtime dependencies.
