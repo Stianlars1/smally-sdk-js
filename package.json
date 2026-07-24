@@ -10,7 +10,7 @@
     "node": ">=20"
   },
   "bin": {
-    "tinify-dev": "./dist/cli.js"
+    "tinify-dev": "dist/cli.js"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
