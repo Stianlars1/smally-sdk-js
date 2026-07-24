@@ -36,7 +36,7 @@ export interface ParsedCliArgs {
   help: boolean;
 }
 
-export const HELP_TEXT = `tinify-dev — Tinify.dev image API CLI
+export const HELP_TEXT = `tinify-dev - Tinify.dev image API CLI
 
 Usage:
   tinify-dev <command> [options] <files...>
