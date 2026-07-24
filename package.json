@@ -1,6 +1,6 @@
 {
   "name": "@tinify-dev/client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency TypeScript client for the Tinify.dev image API: compress, resize, crop, convert, batches, and usage.",
   "license": "MIT",
   "author": "Stian Larsen",

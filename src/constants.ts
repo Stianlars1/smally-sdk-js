@@ -19,6 +19,13 @@ export const BACKOFF_BASE_MS = 500;
 /** Retry backoff ceiling in milliseconds. */
 export const BACKOFF_CAP_MS = 8_000;
 
+/**
+ * Upper bound on an honored `Retry-After` wait. A hostile or misconfigured
+ * server could send `Retry-After: 86400` (or a far-future date); without a cap
+ * the client would sleep for hours per retry. Clamp it so retries stay bounded.
+ */
+export const MAX_RETRY_AFTER_MS = 30_000;
+
 /** Maximum accepted image size in bytes (40 MiB), matching the server limit. */
 export const MAX_FILE_BYTES = 41_943_040;
 

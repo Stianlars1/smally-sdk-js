@@ -3,6 +3,7 @@ import {
   BACKOFF_CAP_MS,
   IDEMPOTENCY_KEY_MAX_LENGTH,
   IDEMPOTENCY_KEY_MIN_LENGTH,
+  MAX_RETRY_AFTER_MS,
 } from "./constants";
 import { TinifyApiError, TinifyError, TinifyNetworkError, TinifyTimeoutError } from "./errors";
 import type { FetchFunction, RateLimitInfo } from "./types";
@@ -122,6 +123,74 @@ export async function throwApiError(response: Response): Promise<never> {
   });
 }
 
+/**
+ * Combines the caller's abort signal with a fresh per-request timeout signal.
+ * `AbortSignal.timeout` uses an unref'd timer (it never keeps the event loop
+ * alive, so it won't delay a CLI exit) and its abort reason is a DOMException
+ * named "TimeoutError" - which we map to {@link TinifyTimeoutError}. Unlike a
+ * timer cleared when the response headers arrive, this signal stays armed while
+ * the body streams, so slow-body reads (.json()/.blob()) are bounded too.
+ */
+function withTimeoutSignal(
+  timeoutMs: number,
+  signal?: AbortSignal,
+): { signal: AbortSignal; timeout: AbortSignal } {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (signal === undefined) return { signal: timeout, timeout };
+  const anyOf = (AbortSignal as unknown as { any?: (s: AbortSignal[]) => AbortSignal }).any;
+  if (typeof anyOf === "function") return { signal: anyOf([signal, timeout]), timeout };
+  // Fallback for runtimes without AbortSignal.any (Node < 20.3).
+  const controller = new AbortController();
+  const abortFrom = (src: AbortSignal): void => controller.abort(src.reason);
+  if (signal.aborted) controller.abort(signal.reason);
+  else if (timeout.aborted) controller.abort(timeout.reason);
+  else {
+    signal.addEventListener("abort", () => abortFrom(signal), { once: true });
+    timeout.addEventListener("abort", () => abortFrom(timeout), { once: true });
+  }
+  return { signal: controller.signal, timeout };
+}
+
+/**
+ * Maps an `AbortSignal.timeout` abort (DOMException "TimeoutError") thrown while
+ * reading a response body into our typed {@link TinifyTimeoutError}. A plain
+ * "AbortError" (a caller-initiated abort) is left untouched.
+ */
+export function asTimeoutError(error: unknown, timeoutMs: number): unknown {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { name?: string }).name === "TimeoutError"
+  ) {
+    return new TinifyTimeoutError(`Request timed out after ${timeoutMs} ms.`, timeoutMs);
+  }
+  return error;
+}
+
+/**
+ * `fetch` bounded by a total (connect + headers + body) timeout, plus the
+ * caller's optional abort signal. The returned Response's body is still covered
+ * by the timeout, so consume it promptly; a body-phase timeout surfaces as a
+ * "TimeoutError" that callers map with {@link asTimeoutError}.
+ */
+export async function fetchWithTimeout(
+  fetchImpl: FetchFunction,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  userSignal?: AbortSignal,
+): Promise<Response> {
+  const { signal, timeout } = withTimeoutSignal(timeoutMs, userSignal);
+  try {
+    return await fetchImpl(url, { ...init, signal });
+  } catch (error) {
+    if (timeout.aborted) {
+      throw new TinifyTimeoutError(`Request timed out after ${timeoutMs} ms.`, timeoutMs);
+    }
+    throw error;
+  }
+}
+
 export class HttpClient {
   private readonly config: HttpClientConfig;
 
@@ -160,20 +229,22 @@ export class HttpClient {
       const headers: Record<string, string> = {
         authorization: `Bearer ${this.config.apiKey}`,
         accept: "application/json",
-        "user-agent": "@tinify-dev/client/0.1.0",
+        "user-agent": "@tinify-dev/client/0.1.1",
       };
       if (idempotencyKey !== undefined) headers["idempotency-key"] = idempotencyKey;
       if (options.contentType !== undefined) headers["content-type"] = options.contentType;
 
       let response: Response;
       try {
-        response = await this.fetchWithTimeout(
+        response = await fetchWithTimeout(
+          this.config.fetchImpl,
           url,
           {
             method: options.method,
             headers,
             ...(options.body !== undefined ? { body: options.body() } : {}),
           },
+          this.config.timeoutMs,
           options.signal,
         );
       } catch (error) {
@@ -194,7 +265,9 @@ export class HttpClient {
         const retryAfter = parseRetryAfterMs(response.headers.get("retry-after"));
         // Drain the body so the failed attempt does not leak resources.
         await response.arrayBuffer().catch(() => undefined);
-        await sleep(retryAfter ?? backoffMs(attempt), options.signal);
+        // Clamp Retry-After so a hostile/broken header can't stall for hours.
+        const wait = Math.min(retryAfter ?? backoffMs(attempt), MAX_RETRY_AFTER_MS);
+        await sleep(wait, options.signal);
         attempt += 1;
         continue;
       }
@@ -217,10 +290,16 @@ export class HttpClient {
   }> {
     const result = await this.request(options);
     let body: T;
-    if (result.response.status === 204) {
-      body = undefined as T;
-    } else {
-      body = (await result.response.json()) as T;
+    try {
+      if (result.response.status === 204) {
+        body = undefined as T;
+      } else {
+        body = (await result.response.json()) as T;
+      }
+    } catch (error) {
+      // A body-phase timeout (armed AbortSignal.timeout) surfaces as a
+      // "TimeoutError" here; map it to our typed error.
+      throw asTimeoutError(error, this.config.timeoutMs);
     }
     const bodyRequestId = (body as { request_id?: string } | undefined)?.request_id;
     return {
@@ -230,31 +309,8 @@ export class HttpClient {
     };
   }
 
-  private async fetchWithTimeout(
-    url: string,
-    init: RequestInit,
-    signal?: AbortSignal,
-  ): Promise<Response> {
-    const controller = new AbortController();
-    const timeoutError = new TinifyTimeoutError(
-      `Request timed out after ${this.config.timeoutMs} ms.`,
-      this.config.timeoutMs,
-    );
-    const timer = setTimeout(() => controller.abort(timeoutError), this.config.timeoutMs);
-    const onAbort = (): void => controller.abort(abortReason(signal!));
-    signal?.addEventListener("abort", onAbort, { once: true });
-    try {
-      return await this.config.fetchImpl(url, { ...init, signal: controller.signal });
-    } catch (error) {
-      // undici surfaces the abort reason directly; rethrow our sentinel as-is.
-      if (error === timeoutError) throw error;
-      if (controller.signal.aborted && controller.signal.reason === timeoutError) {
-        throw timeoutError;
-      }
-      throw error;
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
-    }
+  /** The configured per-request timeout (ms); used by download/upload paths. */
+  get timeoutMs(): number {
+    return this.config.timeoutMs;
   }
 }

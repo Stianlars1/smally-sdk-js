@@ -1,5 +1,6 @@
 import { BATCH_TERMINAL_STATUSES, DEFAULT_UPLOAD_CONCURRENCY } from "./constants";
-import { TinifyError, TinifyNetworkError } from "./errors";
+import { TinifyError, TinifyNetworkError, TinifyTimeoutError } from "./errors";
+import { fetchWithTimeout } from "./http";
 import { normalizeInput, type TinifyInput } from "./inputs";
 import type {
   BatchStatus,
@@ -27,7 +28,8 @@ export async function uploadBatchFiles(
   fetchImpl: FetchFunction,
   session: BatchUploadSession,
   files: Record<string, TinifyInput>,
-  options: UploadBatchFilesOptions = {},
+  options: UploadBatchFilesOptions,
+  timeoutMs: number,
 ): Promise<void> {
   const missing = session.uploads
     .map((upload) => upload.client_id)
@@ -50,7 +52,7 @@ export async function uploadBatchFiles(
       const upload = queue.shift();
       if (upload === undefined) return;
       options.signal?.throwIfAborted();
-      await putOne(fetchImpl, upload, files[upload.client_id]!, options.signal);
+      await putOne(fetchImpl, upload, files[upload.client_id]!, timeoutMs, options.signal);
     }
   });
   await Promise.all(workers);
@@ -60,18 +62,23 @@ async function putOne(
   fetchImpl: FetchFunction,
   upload: BatchUpload,
   input: TinifyInput,
+  timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<void> {
   const { blob } = await normalizeInput(input);
   let response: Response;
   try {
-    response = await fetchImpl(upload.upload_url, {
-      method: "PUT",
-      headers: upload.headers,
-      body: blob,
-      ...(signal !== undefined ? { signal } : {}),
-    });
+    // Bounded by the client timeout so a stalled presigned PUT can't hang the
+    // whole batch upload (Promise.all waits on every worker).
+    response = await fetchWithTimeout(
+      fetchImpl,
+      upload.upload_url,
+      { method: "PUT", headers: upload.headers, body: blob },
+      timeoutMs,
+      signal,
+    );
   } catch (error) {
+    if (error instanceof TinifyTimeoutError) throw error;
     throw new TinifyNetworkError(
       `Upload for client_id "${upload.client_id}" failed: ` +
         `${error instanceof Error ? error.message : String(error)}`,

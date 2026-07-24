@@ -11,7 +11,7 @@ import {
   ENV_BASE_URL,
 } from "./constants";
 import { TinifyError, TinifyTimeoutError } from "./errors";
-import { HttpClient, sleep, throwApiError } from "./http";
+import { asTimeoutError, fetchWithTimeout, HttpClient, sleep, throwApiError } from "./http";
 import { normalizeInput, type TinifyInput } from "./inputs";
 import type {
   Batch,
@@ -177,13 +177,22 @@ export class TinifyClient {
           : resultOrUrl.data.download_url;
     const url = new URL(raw, `${this.http.baseUrl}/`).toString();
     // Deliberately no Authorization header: result URLs are self-contained
-    // and presigned URLs reject requests carrying extra auth.
-    const response = await this.http.fetchImpl(url, {
-      method: "GET",
-      ...(options.signal !== undefined ? { signal: options.signal } : {}),
-    });
+    // and presigned URLs reject requests carrying extra auth. Routed through
+    // fetchWithTimeout so a stalled result URL can't hang forever (the bug the
+    // raw fetchImpl used to have - this is the most-used post-compress call).
+    const response = await fetchWithTimeout(
+      this.http.fetchImpl,
+      url,
+      { method: "GET" },
+      this.http.timeoutMs,
+      options.signal,
+    );
     if (!response.ok) await throwApiError(response);
-    return response.blob();
+    try {
+      return await response.blob();
+    } catch (error) {
+      throw asTimeoutError(error, this.http.timeoutMs);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -218,7 +227,7 @@ export class TinifyClient {
     files: Record<string, TinifyInput>,
     options: UploadBatchFilesOptions = {},
   ): Promise<void> {
-    return uploadBatchFiles(this.http.fetchImpl, session, files, options);
+    return uploadBatchFiles(this.http.fetchImpl, session, files, options, this.http.timeoutMs);
   }
 
   /** Commits an uploaded batch for processing. */
@@ -304,7 +313,11 @@ export class TinifyClient {
       path: `/api/v1/batches/${encodeURIComponent(batchId)}/archive`,
       ...(options.signal !== undefined ? { signal: options.signal } : {}),
     });
-    return result.response.blob();
+    try {
+      return await result.response.blob();
+    } catch (error) {
+      throw asTimeoutError(error, this.http.timeoutMs);
+    }
   }
 
   // -------------------------------------------------------------------------
