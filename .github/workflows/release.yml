@@ -44,7 +44,11 @@ jobs:
             exit 1
           fi
 
+      # Trusted publishing (OIDC): the npm package's Trusted Publisher is set
+      # to this repo + workflow, so no NPM_TOKEN secret exists or is needed.
+      # The runner's bundled npm predates OIDC support (needs >= 11.5.1).
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@latest
+
       - name: Publish with provenance
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
