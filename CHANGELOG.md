@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-08-05
+
+### Fixed
+
+- The `tinify-dev` CLI did nothing (silent exit 0) when invoked through a
+  package-manager bin symlink - `npx @tinify-dev/client`, `npm exec`, and
+  globally installed bins were all affected. The entry-point guard compared
+  `process.argv[1]` (the `.bin` symlink) against `import.meta.url` (the real
+  file) and never matched; both sides are now resolved with `realpathSync`
+  before comparing. Running `node dist/cli.js` directly was unaffected.
+
 ## [0.1.2] - 2026-07-26
 
 ### Added

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { TinifyClient } from "./client";
 import { MAX_FILE_BYTES } from "./constants";
 import { TinifyApiError, TinifyError } from "./errors";
@@ -358,7 +359,11 @@ function outputPath(
 const invokedDirectly = (() => {
   try {
     if (typeof process === "undefined" || process.argv[1] === undefined) return false;
-    return import.meta.url === pathToFileURL(process.argv[1]).href;
+    // Resolve symlinks on both sides: package managers invoke bins through a
+    // symlink in node_modules/.bin (and pnpm symlinks the package dir itself),
+    // so a plain string comparison of argv[1] against import.meta.url never
+    // matches there and the CLI used to exit 0 without doing anything.
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return false;
   }
