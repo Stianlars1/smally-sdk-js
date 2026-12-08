@@ -1,5 +1,10 @@
 # @tinify-dev/client
 
+**Tinify is now Smally.** Install the [Smally SDK and CLI](https://www.npmjs.com/package/@stianlarsen/smally-client) with `npm install @stianlarsen/smally-client`. The client is `SmallyClient`, the CLI is `smally`, and the environment variable is `SMALLY_API_KEY`. See the [migration guide](https://smally.app/developers#switch-from-tinify) for existing integrations.
+
+<details>
+<summary>Historical Tinify instructions for existing installations</summary>
+
 Zero-dependency TypeScript client for the [Tinify.dev](https://tinify.dev/developers) image API: compress, resize, crop, convert, durable batches, and account usage.
 
 - **Zero runtime dependencies** — built on the platform `fetch`, `FormData`, and `Blob`.
@@ -230,3 +235,5 @@ The API rejects untrusted browser origins; use it server-side. CORS is only allo
 ## License
 
 MIT © Stian Larsen
+
+</details>
