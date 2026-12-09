@@ -1,6 +1,8 @@
-# @tinify-dev/client
+# Smally SDK and CLI
 
 **Tinify is now Smally.** Install the [Smally SDK and CLI](https://www.npmjs.com/package/@stianlarsen/smally-client) with `npm install @stianlarsen/smally-client`. The client is `SmallyClient`, the CLI is `smally`, and the environment variable is `SMALLY_API_KEY`. See the [migration guide](https://smally.app/developers#switch-from-tinify) for existing integrations.
+
+Active Smally development is in the private Smally monorepo. This public repository preserves the historical SDK source and release tags.
 
 <details>
 <summary>Historical Tinify instructions for existing installations</summary>
