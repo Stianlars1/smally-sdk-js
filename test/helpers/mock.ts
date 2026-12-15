@@ -83,7 +83,7 @@ export interface CapturedCall {
 }
 
 /**
- * Normalized (lowercase-keyed) headers of a captured call — exactly what the
+ * Normalized (lowercase-keyed) headers of a captured call - exactly what the
  * SDK handed to fetch for that attempt.
  */
 export function headersOf(call: CapturedCall): HeaderRecord {

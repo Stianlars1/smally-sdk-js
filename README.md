@@ -7,12 +7,12 @@ Active Smally development is in the private Smally monorepo. This public reposit
 <details>
 <summary>Historical Tinify instructions for existing installations</summary>
 
-Zero-dependency TypeScript client for the [Tinify.dev](https://tinify.dev/developers) image API: compress, resize, crop, convert, durable batches, and account usage.
+Zero-dependency TypeScript client for the legacy Tinify.dev image API: compress, resize, crop, convert, durable batches, and account usage.
 
-- **Zero runtime dependencies** — built on the platform `fetch`, `FormData`, and `Blob`.
+- **Zero runtime dependencies** - built on the platform `fetch`, `FormData`, and `Blob`.
 - **Node.js >= 20**, dual ESM + CJS, fully typed.
-- **Honest results** — compression never returns more bytes than you sent; when the API cannot shrink a file it says so via `optimized: false`. (Resize, crop, and conversion report byte changes plainly — conversion can legitimately grow a file.)
-- **Safe by default** — automatic idempotency keys, retries with `Retry-After` support, typed error codes with `request_id` for support.
+- **Honest results** - compression never returns more bytes than you sent; when the API cannot shrink a file it says so via `optimized: false`. (Resize, crop, and conversion report byte changes plainly - conversion can legitimately grow a file.)
+- **Safe by default** - automatic idempotency keys, retries with `Retry-After` support, typed error codes with `request_id` for support.
 
 > Not affiliated with TinyPNG's `tinify` package. This client talks to the Tinify.dev API.
 
@@ -33,7 +33,7 @@ const result = await client.compress("./photo.png", { quality_mode: "balanced" }
 console.log(result.data.original_bytes, "->", result.data.result_bytes);
 
 if (result.data.optimized === false) {
-  console.log("Already as small as it gets — the original bytes were returned.");
+  console.log("Already as small as it gets - the original bytes were returned.");
 }
 
 const blob = await client.download(result);
@@ -48,7 +48,7 @@ const { TinifyClient } = require("@tinify-dev/client");
 
 ## Authentication
 
-Every call needs an API key (`tnf_live_*` for production, `tnf_test_*` for development), created at [tinify.dev/developers](https://tinify.dev/developers). Pass it as `apiKey` or set the `TINIFY_API_KEY` environment variable. Keys are sent as `Authorization: Bearer <key>`.
+Existing installations need a valid API key. For new keys and current SDK setup, see the [Smally developer guide](https://smally.app/developers). Pass it as `apiKey` or set the `TINIFY_API_KEY` environment variable. Keys are sent as `Authorization: Bearer <key>`.
 
 ```ts
 new TinifyClient({
@@ -83,13 +83,13 @@ const { data, requestId, rateLimit } = await client.compress(input);
 // requestId: quote this when contacting support
 ```
 
-`lossless` is rejected for JPEG inputs (`lossless_not_supported`) because JPEG has no pixel-preserving lossless mode — the API refuses to pretend otherwise.
+`lossless` is rejected for JPEG inputs (`lossless_not_supported`) because JPEG has no pixel-preserving lossless mode - the API refuses to pretend otherwise.
 
 When `compress` runs with `target_size_bytes`, the result includes `target_size_achieved`: `true` when the output met the byte budget, `false` when it could not. The field is absent otherwise.
 
 ## Batch lifecycle
 
-Batches (Developer/Pro plans) process up to **200 files** of up to **40 MB** each (JPEG, PNG, WebP, AVIF) durably on the server. The `operation` is `compress`, `resize`, `crop`, or `convert`, and `options` mirror the synchronous endpoints — `convert` requires `format` (`avif`, `webp`, `jpeg`, `png`; files already in the target format fail per job with `same_format_conversion`), and `compress` accepts `quality_mode` plus `target_size_bytes` (skipped per job when it is not smaller than that job's input):
+Batches (Developer/Pro plans) process up to **200 files** of up to **40 MB** each (JPEG, PNG, WebP, AVIF) durably on the server. The `operation` is `compress`, `resize`, `crop`, or `convert`, and `options` mirror the synchronous endpoints - `convert` requires `format` (`avif`, `webp`, `jpeg`, `png`; files already in the target format fail per job with `same_format_conversion`), and `compress` accepts `quality_mode` plus `target_size_bytes` (skipped per job when it is not smaller than that job's input):
 
 ```text
 createBatch(manifest)          201  status: awaiting_upload
@@ -133,15 +133,15 @@ const zip = await client.downloadBatchArchive(session.data.id);
 
 Notes:
 
-- `size_bytes` and `content_type` in the manifest must exactly match the bytes you upload — mismatches fail the commit with `uploads_incomplete` (the offending `client_id`s are listed in `error.details.client_ids`).
+- `size_bytes` and `content_type` in the manifest must exactly match the bytes you upload - mismatches fail the commit with `uploads_incomplete` (the offending `client_id`s are listed in `error.details.client_ids`).
 - Each `client_id` must be unique (`duplicate_client_id`).
 - Batch download URLs and archives follow the same **2-hour expiry** as synchronous results.
 - `cancelBatch` is idempotent; canceling a finished batch is a no-op.
 
 ## Retries and idempotency
 
-- Every mutating call automatically sends an `Idempotency-Key` header (a fresh UUID per logical call, **reused across retries** of that call). Override it with `{ idempotencyKey: "your-key" }` (8–160 chars) to make your own retries safe across process restarts.
-- The client retries **only** 429, 503, and network failures — never any other 4xx/5xx.
+- Every mutating call automatically sends an `Idempotency-Key` header (a fresh UUID per logical call, **reused across retries** of that call). Override it with `{ idempotencyKey: "your-key" }` (8 - 160 chars) to make your own retries safe across process restarts.
+- The client retries **only** 429, 503, and network failures - never any other 4xx/5xx.
 - `Retry-After` (seconds or HTTP-date) is honored when present; otherwise exponential backoff with full jitter: `random(0, min(8s, 500ms * 2^attempt))`.
 - Reusing an idempotency key with a *different* request body yields `idempotency_conflict` (409).
 
@@ -172,7 +172,7 @@ try {
 | `account_unavailable` | 403 | The account is unavailable (e.g. on hold). |
 | `batch_plan_required` | 403 | Batches require the Developer or Pro plan. |
 | `invalid_request` | 400 | Malformed body or parameters. |
-| `invalid_idempotency_key` | 400 | Missing or malformed `Idempotency-Key` (8–160 chars). |
+| `invalid_idempotency_key` | 400 | Missing or malformed `Idempotency-Key` (8 - 160 chars). |
 | `batch_not_found` | 404 | Unknown batch id (or not yours). |
 | `idempotency_conflict` | 409 | Key reused with a different request body. |
 | `batch_not_complete` | 409 | Archive requested before the batch finished. |
@@ -195,7 +195,7 @@ try {
 | `quota_exhausted` | 429 | Monthly quota used up; check `usage()` and `Retry-After`. |
 | `too_many_upload_sessions` | 429 | Too many concurrent upload sessions. |
 | `upload_session_storage_limit` | 429 | Upload session storage limit reached. |
-| `internal_error` | 500 | Unexpected server failure — quote the `requestId`. |
+| `internal_error` | 500 | Unexpected server failure - quote the `requestId`. |
 
 The `code` type is an open union (`KnownTinifyErrorCode | string`), so new server codes never break your compile.
 
@@ -203,7 +203,7 @@ The `code` type is an open union (`KnownTinifyErrorCode | string`), so new serve
 
 - **40 MB** (41,943,040 bytes) and **50 MP** per image.
 - **200 files** per batch (plan-dependent, lower on some plans).
-- Result download URLs expire after **2 hours** — download promptly or re-run.
+- Result download URLs expire after **2 hours** - download promptly or re-run.
 - Rate-limit state is exposed on every response via `rateLimit` (`X-RateLimit-Limit` / `-Remaining` / `-Reset`).
 
 ## CLI
@@ -225,11 +225,11 @@ Prints a per-file saved-bytes table, warns and skips files over 40 MB, and exits
 
 ## Browser usage (read this first)
 
-The API rejects untrusted browser origins; use it server-side. CORS is only allowed for trusted first-party origins, so calls from arbitrary web apps will fail with a 403 — proxy through your backend instead. (Keys in browser bundles are public anyway.)
+The API rejects untrusted browser origins; use it server-side. CORS is only allowed for trusted first-party origins, so calls from arbitrary web apps will fail with a 403 - proxy through your backend instead. (Keys in browser bundles are public anyway.)
 
 ## TypeScript notes
 
-- Ships `.d.ts` (ESM) and `.d.cts` (CJS) — correct types under both `"module": "NodeNext"` and bundlers.
+- Ships `.d.ts` (ESM) and `.d.cts` (CJS) - correct types under both `"module": "NodeNext"` and bundlers.
 - `TinifyResponse<T>`, `ImageResultData`, `Batch`, `Usage`, and every option type are exported.
 - Response field names mirror the wire format (`snake_case`); client-side concepts (`requestId`, `rateLimit`) are camelCase.
 - `convert()` and `target_size_bytes` are marked `@beta` in TSDoc until the server rollout completes.
